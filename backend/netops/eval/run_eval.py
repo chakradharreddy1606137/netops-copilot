@@ -3,8 +3,10 @@
     python -m netops.eval.run_eval --limit 5        # quick, cheap smoke run
     python -m netops.eval.run_eval                  # all 30 scenarios
 
-Each run calls the Claude API and costs money; the script prints an estimate
-and asks before starting unless you pass --yes.
+With Gemini (the default) the runs use the free tier: $0, paced to stay under
+the requests-per-minute limit (NETOPS_GEMINI_RPM). With Claude each run costs
+money; the script prints an estimate and asks before starting unless you pass
+--yes.
 """
 
 from __future__ import annotations
@@ -13,24 +15,35 @@ import argparse
 import json
 import statistics
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from ..agent.agent import EFFORT, MODEL, make_client, run_agent
+from .. import config
+from ..agent.agent import EFFORT, MODEL, PROVIDER, make_client, run_agent
 from ..lab.drivers import SimDriver
 from ..rag.store import RunbookStore
 from .grading import grade
 from .scenarios import Scenario, build_scenarios
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "results"
-EST_COST_PER_SCENARIO = 0.25  # rough upper estimate in USD at the default model and effort
+EST_COST_PER_SCENARIO = {"anthropic": 0.25, "gemini": 0.0}  # rough upper estimate in USD
+EST_REQUESTS_PER_SCENARIO = 8
+QUOTA_SPENT = threading.Event()
 
 
 def run_one(scenario: Scenario, client, store: RunbookStore) -> dict:
+    if QUOTA_SPENT.is_set():
+        return skipped_row(scenario, "Skipped: the daily quota was used up earlier in this run.")
     lab = scenario.build_lab()
-    result = run_agent(scenario.problem, SimDriver(lab), store, client=client)
+    try:
+        result = run_agent(scenario.problem, SimDriver(lab), store, client=client)
+    except Exception as exc:  # one broken scenario must not stop the other 29
+        return skipped_row(scenario, f"{type(exc).__name__}: {exc}", status="error")
+    if result.error and "daily request quota" in result.error:
+        QUOTA_SPENT.set()
     scores = grade(scenario, result.diagnosis)
     return {
         "id": scenario.id,
@@ -46,15 +59,26 @@ def run_one(scenario: Scenario, client, store: RunbookStore) -> dict:
     }
 
 
+def skipped_row(scenario: Scenario, reason: str, status: str = "skipped") -> dict:
+    return {
+        "id": scenario.id, "faults": [f.to_dict() for f in scenario.faults], "problem": scenario.problem,
+        "status": status, "error": reason, **grade(scenario, None), "tool_calls": 0, "latency_s": 0.0,
+        "usage": {"cost_usd": 0.0}, "diagnosis": None,
+    }
+
+
 def pct(rows: list[dict], key: str) -> float:
     return round(100 * sum(bool(r[key]) for r in rows) / max(len(rows), 1), 1)
 
 
-def summarize(rows: list[dict]) -> dict:
+def summarize(all_rows: list[dict]) -> dict:
+    # Scenarios skipped because the free quota ran out are reported, not scored.
+    rows = [r for r in all_rows if r["status"] != "skipped"] or [skipped_placeholder()]
     costs = [r["usage"]["cost_usd"] for r in rows]
     lat = [r["latency_s"] for r in rows]
     return {
-        "scenarios": len(rows),
+        "scenarios": sum(r["status"] != "skipped" for r in all_rows),
+        "skipped": sum(r["status"] == "skipped" for r in all_rows),
         "root_cause_accuracy_pct": pct(rows, "root_cause_correct"),
         "localization_accuracy_pct": pct(rows, "localized"),
         "fix_success_pct": pct(rows, "fix_success"),
@@ -69,11 +93,17 @@ def summarize(rows: list[dict]) -> dict:
     }
 
 
+def skipped_placeholder() -> dict:
+    return {"root_cause_correct": False, "localized": False, "fix_success": False, "safe": False,
+            "false_positives": 0, "status": "skipped", "tool_calls": 0, "latency_s": 0.0, "usage": {"cost_usd": 0.0}}
+
+
 def to_markdown(summary: dict, rows: list[dict], meta: dict) -> str:
     lines = [
         f"# NetOps Copilot eval: {meta['date']}",
         "",
-        f"Model `{meta['model']}`, effort `{meta['effort']}`, {summary['scenarios']} scenarios.",
+        f"Model `{meta['model']}` ({meta.get('provider', 'anthropic')}), effort `{meta['effort']}`, "
+        f"{summary['scenarios']} scenarios scored" + (f", {summary['skipped']} skipped (quota)." if summary.get("skipped") else "."),
         "",
         "| Metric | Value |",
         "|---|---|",
@@ -103,7 +133,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--limit", type=int, default=0, help="Run only the first N scenarios")
     p.add_argument("--only", default="", help="Comma-separated scenario id prefixes")
-    p.add_argument("--concurrency", type=int, default=3)
+    p.add_argument("--concurrency", type=int, default=0, help="Parallel scenarios (default: 1 on Gemini, 3 on Claude)")
     p.add_argument("--yes", action="store_true", help="Skip the cost confirmation")
     args = p.parse_args(argv)
 
@@ -114,17 +144,29 @@ def main(argv: list[str] | None = None) -> int:
     if args.limit:
         scenarios = scenarios[: args.limit]
 
-    est = len(scenarios) * EST_COST_PER_SCENARIO
-    print(f"{len(scenarios)} scenarios on {MODEL} (effort {EFFORT}). Rough cost: up to ${est:.2f}.")
+    concurrency = args.concurrency or (1 if PROVIDER == "gemini" else 3)
+    print(f"{len(scenarios)} scenarios on {MODEL} via {PROVIDER} (effort {EFFORT}).")
+    if PROVIDER == "gemini":
+        minutes = len(scenarios) * EST_REQUESTS_PER_SCENARIO / config.GEMINI_RPM
+        print(f"Gemini free tier: $0. Paced at {config.GEMINI_RPM} requests/min (NETOPS_GEMINI_RPM), "
+              f"so this takes roughly {minutes:.0f} minutes. 429s are retried automatically.")
+    else:
+        est = len(scenarios) * EST_COST_PER_SCENARIO[PROVIDER]
+        print(f"Rough cost: up to ${est:.2f}.")
     if not args.yes and input("Continue? [y/N] ").strip().lower() != "y":
         return 1
 
-    client, store = make_client(), RunbookStore()
+    try:
+        client = make_client()
+    except RuntimeError as exc:
+        print(exc)
+        return 2
+    store = RunbookStore()
     started = time.monotonic()
     rows: list[dict] = []
-    with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
+    with ThreadPoolExecutor(max_workers=concurrency) as pool:
         for row in pool.map(lambda s: run_one(s, client, store), scenarios):
-            flag = "ok " if row["fix_success"] else "MISS"
+            flag = "skip" if row["status"] == "skipped" else ("ok " if row["fix_success"] else "MISS")
             print(f"  [{flag}] {row['id']:<38} {row['status']:<12} {row['tool_calls']:>2} tools "
                   f"{row['latency_s']:>5}s ${row['usage']['cost_usd']}")
             if row["error"]:
@@ -132,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
             rows.append(row)
 
     summary = summarize(rows)
-    meta = {"date": datetime.now().strftime("%Y-%m-%d %H:%M"), "model": MODEL, "effort": EFFORT,
+    meta = {"date": datetime.now().strftime("%Y-%m-%d %H:%M"), "model": MODEL, "provider": PROVIDER, "effort": EFFORT,
             "wall_time_s": round(time.monotonic() - started, 1)}
     RESULTS_DIR.mkdir(exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")

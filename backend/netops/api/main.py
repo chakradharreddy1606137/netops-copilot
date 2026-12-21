@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from ..agent.agent import MODEL, run_agent
+from ..agent.agent import MODEL, PROVIDER, run_agent
 from ..agent.changes import apply_change
 from ..lab import CATEGORIES, PHYSICAL, Fault, build_default_lab, inject
 from ..lab.cli import CommandError, run_show
@@ -112,7 +112,7 @@ def topology() -> dict:
 
 @app.get("/api/status")
 def status() -> dict:
-    return {"ok": True, "model": MODEL, "categories": CATEGORIES}
+    return {"ok": True, "model": MODEL, "provider": PROVIDER, "categories": CATEGORIES}
 
 
 @app.get("/api/topology")
@@ -170,7 +170,12 @@ def _run_incident(incident_id: str, problem: str) -> None:
     def on_step(step: dict) -> None:
         inc["trace"].append(step)
 
-    result = run_agent(problem, LiveDriver(), state.store, client=state.client, on_step=on_step)
+    try:
+        result = run_agent(problem, LiveDriver(), state.store, client=state.client, on_step=on_step)
+    except Exception as exc:  # e.g. no API key configured: surface it instead of hanging
+        inc.update(status="error", error=f"{type(exc).__name__}: {exc}", finished_at=time.time())
+        audit("diagnosis", incident=incident_id, status="error", error=inc["error"])
+        return
     data = result.to_dict()
     inc.update({k: v for k, v in data.items() if k != "trace"})
     inc["status"] = "awaiting_approval" if result.status == "diagnosed" else result.status

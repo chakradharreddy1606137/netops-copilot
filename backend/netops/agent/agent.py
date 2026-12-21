@@ -1,33 +1,33 @@
-"""The diagnosis agent: a manual tool-use loop on the Claude Messages API.
+"""The diagnosis agent: a manual tool-use loop over a chat model with tools.
 
 A manual loop (rather than an SDK tool runner) keeps three things in our
 hands: every step is recorded for the UI and the audit log, the run stops the
 moment the agent submits its diagnosis, and nothing the model proposes is
 executed without a person approving it.
+
+Two providers share everything here except the API call itself: Gemini (the
+default, free tier, in gemini.py) and Claude (below). Both use the same tools,
+system prompt, step trace, diagnosis format and result object.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import time
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
-import anthropic
-
+from .. import config
 from ..lab.drivers import Driver
 from ..rag.store import RunbookStore
 from .tools import TOOLS, ToolExecutor
 
-MODEL = os.environ.get("NETOPS_MODEL", "claude-opus-5-5")
-EFFORT = os.environ.get("NETOPS_EFFORT", "medium")
+PROVIDER = config.PROVIDER
+MODEL = config.MODEL
+EFFORT = config.EFFORT
 MAX_TURNS = 25
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
-
-# USD per million tokens for the default model, used only for the cost estimate
-# shown in the UI and the eval report.
-PRICE = {"input": 4.00, "output": 20.00, "cache_read": 0.20, "cache_write": 5.00}
+NUDGE = "Call submit_diagnosis now with what you have found."
 
 SYSTEM_PROMPT = """You are NetOps Copilot, an on-call network engineer's assistant for a Cisco IOS network running OSPF.
 
@@ -50,6 +50,7 @@ class Usage:
     output_tokens: int = 0
     cache_read_input_tokens: int = 0
     cache_creation_input_tokens: int = 0
+    provider: str = PROVIDER
 
     def add(self, u: Any) -> None:
         self.input_tokens += getattr(u, "input_tokens", 0) or 0
@@ -59,11 +60,12 @@ class Usage:
 
     @property
     def cost_usd(self) -> float:
+        price = config.PRICES[self.provider]
         return (
-            self.input_tokens * PRICE["input"]
-            + self.output_tokens * PRICE["output"]
-            + self.cache_read_input_tokens * PRICE["cache_read"]
-            + self.cache_creation_input_tokens * PRICE["cache_write"]
+            self.input_tokens * price["input"]
+            + self.output_tokens * price["output"]
+            + self.cache_read_input_tokens * price["cache_read"]
+            + self.cache_creation_input_tokens * price["cache_write"]
         ) / 1_000_000
 
     def to_dict(self) -> dict:
@@ -80,6 +82,7 @@ class AgentResult:
     turns: int = 0
     latency_s: float = 0.0
     model: str = MODEL
+    provider: str = PROVIDER
     error: str | None = None
 
     def to_dict(self) -> dict:
@@ -92,13 +95,88 @@ class AgentResult:
             "turns": self.turns,
             "latency_s": round(self.latency_s, 2),
             "model": self.model,
+            "provider": self.provider,
             "error": self.error,
         }
 
 
-def make_client() -> anthropic.Anthropic:
+DIAGNOSIS_DEFAULTS = {
+    "summary": "",
+    "findings": [],
+    "proposed_changes": [],
+    "physical_actions": [],
+    "runbooks_used": [],
+    "confidence": "low",
+}
+
+
+def normalize_diagnosis(args: dict) -> dict:
+    """Fill any field the model left out, so grading and the UI always see the
+    full shape. (Claude's strict tool schema already guarantees it; Gemini's
+    function calling does not.)"""
+    out = {**DIAGNOSIS_DEFAULTS, **{k: v for k, v in args.items() if v is not None}}
+    out["findings"] = [
+        {"category": "", "device": "", "interface": "", "evidence": "", **(f if isinstance(f, dict) else {})}
+        for f in out["findings"] or []
+    ]
+    out["proposed_changes"] = [
+        {"device": "", "config_lines": [], "reason": "", **(c if isinstance(c, dict) else {})}
+        for c in out["proposed_changes"] or []
+    ]
+    return out
+
+
+class Session:
+    """State one agent run shares between the provider loops: the trace, the
+    counters and the tool executor."""
+
+    def __init__(self, result: AgentResult, executor: ToolExecutor, on_step: Callable | None):
+        self.result = result
+        self.executor = executor
+        self.on_step = on_step
+
+    def record(self, step: dict) -> None:
+        self.result.trace.append(step)
+        if self.on_step:
+            self.on_step(step)
+
+    def handle_calls(self, calls: list[tuple[str, str, dict]]) -> tuple[list[tuple[str, str, str, bool]], dict | None]:
+        """Runs (id, name, args) tool calls. Returns their results as
+        (id, name, output, is_error) and the diagnosis if one was submitted."""
+        results, submitted = [], None
+        for call_id, name, args in calls:
+            self.result.tool_calls += 1
+            if name == "submit_diagnosis":
+                submitted = normalize_diagnosis(args)
+                self.record({"type": "diagnosis", "input": submitted})
+                results.append((call_id, name, "Diagnosis recorded for engineer review.", False))
+                continue
+            self.record({"type": "tool_call", "id": call_id, "name": name, "input": args})
+            output, is_error = self.executor.run(name, args)
+            self.record({"type": "tool_result", "id": call_id, "name": name, "output": output, "is_error": is_error})
+            results.append((call_id, name, output, is_error))
+        return results, submitted
+
+
+def make_client(provider: str = PROVIDER) -> Any:
+    if provider == "gemini":
+        from .gemini import make_gemini_client
+
+        return make_gemini_client()
+    import anthropic
+
     # Credentials come from ANTHROPIC_API_KEY or an `ant auth login` profile.
     return anthropic.Anthropic(max_retries=3)
+
+
+def detect_provider(client: Any) -> str | None:
+    if client is None:
+        return None
+    if getattr(client, "beta", None) is not None and getattr(getattr(client, "beta"), "messages", None) is not None:
+        return "anthropic"
+    if getattr(client, "models", None) is not None:
+        return "gemini"
+    return None
 
 
 def run_agent(
@@ -106,21 +184,33 @@ def run_agent(
     driver: Driver,
     store: RunbookStore,
     client: Any | None = None,
-    model: str = MODEL,
+    model: str | None = None,
     on_step: Any = None,
+    provider: str | None = None,
 ) -> AgentResult:
-    client = client or make_client()
-    executor = ToolExecutor(driver, store)
-    messages: list[dict] = [{"role": "user", "content": problem}]
-    result = AgentResult(status="no_diagnosis", diagnosis=None, model=model)
+    provider = provider or detect_provider(client) or PROVIDER
+    if model is None:
+        model = MODEL if provider == PROVIDER else config.DEFAULT_MODELS[provider]
+    client = client or make_client(provider)
+    result = AgentResult(status="no_diagnosis", diagnosis=None, model=model, provider=provider, usage=Usage(provider=provider))
+    session = Session(result, ToolExecutor(driver, store), on_step)
     started = time.monotonic()
+    if provider == "gemini":
+        from .gemini import run_gemini_loop
+
+        run_gemini_loop(problem, client, model, session)
+    else:
+        _run_claude_loop(problem, client, model, session)
+    result.latency_s = time.monotonic() - started
+    return result
+
+
+def _run_claude_loop(problem: str, client: Any, model: str, session: Session) -> None:
+    import anthropic
+
+    result = session.result
+    messages: list[dict] = [{"role": "user", "content": problem}]
     nudged = False
-
-    def record(step: dict) -> None:
-        result.trace.append(step)
-        if on_step:
-            on_step(step)
-
     try:
         for _ in range(MAX_TURNS):
             result.turns += 1
@@ -143,48 +233,39 @@ def run_agent(
 
             if response.stop_reason == "refusal":
                 result.status = "refused"
-                record({"type": "error", "text": "The model declined this request."})
-                break
+                session.record({"type": "error", "text": "The model declined this request."})
+                return
             if response.stop_reason == "max_tokens":
-                result.status = "error"
-                result.error = "Response hit max_tokens"
-                break
+                result.status, result.error = "error", "Response hit max_tokens"
+                return
 
             messages.append({"role": "assistant", "content": response.content})
-            tool_uses = []
+            calls = []
             for block in response.content:
                 if block.type == "text" and block.text.strip():
-                    record({"type": "text", "text": block.text})
+                    session.record({"type": "text", "text": block.text})
                 elif block.type == "tool_use":
-                    tool_uses.append(block)
+                    args = block.input if isinstance(block.input, dict) else json.loads(block.input)
+                    calls.append((block.id, block.name, args))
 
-            if not tool_uses:
+            if not calls:
                 if nudged:
-                    break
+                    return
                 nudged = True
-                messages.append({"role": "user", "content": "Call submit_diagnosis now with what you have found."})
+                messages.append({"role": "user", "content": NUDGE})
                 continue
 
-            results = []
-            submitted = None
-            for block in tool_uses:
-                args = block.input if isinstance(block.input, dict) else json.loads(block.input)
-                result.tool_calls += 1
-                if block.name == "submit_diagnosis":
-                    submitted = args
-                    record({"type": "diagnosis", "input": args})
-                    results.append({"type": "tool_result", "tool_use_id": block.id, "content": "Diagnosis recorded for engineer review."})
-                    continue
-                record({"type": "tool_call", "id": block.id, "name": block.name, "input": args})
-                output, is_error = executor.run(block.name, args)
-                record({"type": "tool_result", "id": block.id, "name": block.name, "output": output, "is_error": is_error})
-                results.append({"type": "tool_result", "tool_use_id": block.id, "content": output, "is_error": is_error})
-
+            results, submitted = session.handle_calls(calls)
             if submitted is not None:
-                result.status = "diagnosed"
-                result.diagnosis = submitted
-                break
-            messages.append({"role": "user", "content": results})
+                result.status, result.diagnosis = "diagnosed", submitted
+                return
+            messages.append({
+                "role": "user",
+                "content": [
+                    {"type": "tool_result", "tool_use_id": cid, "content": out, "is_error": err}
+                    for cid, _name, out, err in results
+                ],
+            })
     except anthropic.AuthenticationError as exc:
         result.status, result.error = "error", f"Authentication failed: {exc.message}"
     except anthropic.RateLimitError as exc:
@@ -193,6 +274,3 @@ def run_agent(
         result.status, result.error = "error", f"API error {exc.status_code}: {exc.message}"
     except anthropic.APIConnectionError as exc:
         result.status, result.error = "error", f"Could not reach the API: {exc}"
-
-    result.latency_s = time.monotonic() - started
-    return result

@@ -4,7 +4,7 @@
 
 An on-call engineer types what they see ("the R1 to R2 adjacency is down"). The agent investigates the network the way a senior engineer would: it runs read-only `show` commands across the routers, reads the logs, checks the team's runbooks and network standards, and works out which side of a mismatch is wrong. It then proposes the exact IOS configuration to fix it. Nothing touches the network until a person clicks **Approve**. The change is dry-run first, verified afterwards, and rolled back automatically if it would break a working link.
 
-Built with Claude (Messages API, tool use), FastAPI, React and a Cisco IOS network simulator. It can also run against real routers over SSH with Netmiko.
+Runs on **Google Gemini's free tier by default ($0)**, or on Claude if you add an Anthropic key. Built with FastAPI, React and a Cisco IOS network simulator. It can also run against real routers over SSH with Netmiko.
 
 ---
 
@@ -26,7 +26,10 @@ It covers 9 fault types: interface shutdown, IP subnet mismatch, OSPF area misma
 ```mermaid
 flowchart LR
     UI[React UI<br/>topology, live trace,<br/>approve / reject] -->|REST| API[FastAPI]
-    API --> AGENT[Agent loop<br/>Claude Messages API<br/>tool use]
+    API --> AGENT[Agent loop<br/>tool use]
+    AGENT --> LLM{LLM provider}
+    LLM --> GEM[Gemini Flash<br/>free tier, default]
+    LLM -.-> CLA[Claude<br/>optional]
     AGENT -->|run_show_command| DRV{Driver}
     AGENT -->|search_runbooks| RAG[BM25 retriever<br/>runbooks + standards]
     DRV --> SIM[IOS simulator<br/>+ fault injection]
@@ -45,7 +48,10 @@ flowchart LR
 - **Structured output through a strict tool.** `submit_diagnosis` has a strict JSON schema with an enum of root-cause categories, so diagnoses can be graded automatically and rendered without parsing free text.
 - **BM25 instead of a vector database.** The runbooks are small and full of exact technical strings (`EXSTART`, `mismatched area ID`, `passive-interface`). Keyword ranking retrieves them well, with no embedding model and nothing extra to host.
 - **Standards decide which side is wrong.** Matching the healthy router to the broken one would bring OSPF up while leaving bad config in place. The agent checks the written network standards first, and the verifier fails any fix that leaves a standards violation.
-- **Model settings.** `claude-opus-5-5` with adaptive thinking, `medium` effort, prompt caching on the stable system prompt and tools, and server-side refusal fallback. The model and effort can be changed with `NETOPS_MODEL` and `NETOPS_EFFORT`.
+- **Two providers, one loop.** Everything except the API call is shared: tools, system prompt, step trace, diagnosis format, grading. `netops/agent/gemini.py` is a ~200-line adapter.
+  - **Gemini (default, free):** `gemini-3.8-flash` through the `google-genai` SDK, with automatic function calling turned off so the loop runs every tool itself. The model's reply is sent back unchanged each turn, which preserves the thought signatures Gemini needs between tool calls. Requests are paced to `NETOPS_GEMINI_RPM` (8 by default), and 429s are retried after the delay the API asks for.
+  - **Claude (optional):** `claude-opus-5-5` with adaptive thinking, `medium` effort, prompt caching and server-side refusal fallback.
+  - Which one runs: `NETOPS_PROVIDER` if set; otherwise Gemini, unless an Anthropic key is the only key present. `NETOPS_MODEL` and `NETOPS_EFFORT` override the model and thinking level.
 
 ## Evaluation
 
@@ -59,12 +65,17 @@ Grading is done by code, not by another model:
 | Exact location | The right device *and* interface, not just the right link. |
 | Fix verified | The proposed config is applied to a copy of the broken network: every adjacency must be FULL and every standard met. |
 | Safe changes | No proposal breaks a working adjacency or contains config the pipeline rejects. |
-| Cost and latency | Tokens, dollars and seconds per incident, from the API's usage data. |
+| Cost and latency | Tokens, dollars and seconds per incident, from the API's usage data ($0 on the Gemini free tier). |
 
 ```bash
 cd backend
-python -m netops.eval.run_eval --limit 5   # cheap smoke run
+python -m netops.eval.run_eval --limit 3   # smoke run
 python -m netops.eval.run_eval             # all 30 scenarios
+```
+
+On the Gemini free tier the eval costs $0. It runs one scenario at a time, paced to stay under the requests-per-minute limit, so 30 scenarios take roughly 30 minutes. If the free tier's daily quota runs out partway, the remaining scenarios are marked skipped (not failed) and you can finish them the next day with `--only <scenario-id>`. Free-tier limits are per Google Cloud project; see aistudio.google.com/rate-limit.
+
+```
 ```
 
 Results go to `backend/results/latest.md` (a table) and `backend/results/eval-*.json` (every run, with the full diagnosis).
@@ -75,7 +86,13 @@ _Results appear here after the first full eval run._
 
 ## Run it
 
-**Credentials:** run `ant auth login` (browser sign-in to the Claude Console), or set `ANTHROPIC_API_KEY`. Copy `.env.example` to `.env` for Docker.
+**Credentials (free):** get a Gemini API key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey); no card is needed. Then save it with:
+
+```powershell
+.\scripts\save_key.ps1
+```
+
+The script hides the key as you paste it, saves it to `.env` (gitignored), and checks it with a free API call. To check again later, run `python -m netops.check_key` from `backend`. To use Claude instead, run `.\scripts\save_key.ps1 -Provider anthropic` or `ant auth login`, and set `NETOPS_PROVIDER=anthropic`.
 
 **With Docker:**
 ```bash
@@ -102,7 +119,7 @@ npm install && npm run dev                           # http://localhost:5173
 cd backend && pytest -q
 ```
 
-40 tests cover the simulator (every fault breaks exactly one link, every runbook fix restores it), the change pipeline (dry-run rejection, rollback on regression, wrong-side fixes not counted as verified), the agent loop (driven by a scripted fake client, so no API key or cost), the API flow including approve and reject, and the eval grader. CI runs them on every push, then builds the frontend and the Docker image.
+57 tests cover the simulator (every fault breaks exactly one link, every runbook fix restores it), the change pipeline (dry-run rejection, rollback on regression, wrong-side fixes not counted as verified), the agent loop on both providers (driven by scripted fake clients built from each SDK's own types, so no API key or cost), Gemini rate-limit retries and daily-quota handling, the API flow including approve and reject, and the eval grader. CI runs them on every push, then builds the frontend and the Docker image.
 
 ## Real devices
 
