@@ -27,10 +27,12 @@ def check(provider: str) -> bool:
         print(f"{name} is not set. Get a key at {where},")
         print("then run:  .\\scripts\\save_key.ps1" + ("" if provider == "gemini" else " -Provider anthropic"))
         return False
-    if not key.startswith(prefix):
-        print(f"{name} is set but does not start with '{prefix}' ({len(key)} characters), so it is probably not a key.")
+    if key.startswith("&") or ".ps1" in key or " " in key or len(key) < 20:
+        print(f"{name} is set but is not a key ({len(key)} characters; it looks like a pasted command).")
         print(f"Copy the key from {where} and run .\\scripts\\save_key.ps1 again.")
         return False
+    if not key.startswith(prefix):
+        print(f"Note: {provider} keys usually start with '{prefix}'; checking this one anyway.")
 
     model = config.MODEL if provider == config.PROVIDER else config.DEFAULT_MODELS[provider]
     try:

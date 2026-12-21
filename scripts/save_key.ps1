@@ -17,11 +17,14 @@ $secure = Read-Host "Paste your $name (hidden)" -AsSecureString
 $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
 try { $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr).Trim() } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
 
-if (-not $key.StartsWith($prefix)) {
-    Write-Host "That doesn't look like a $Provider key (it should start with '$prefix'; this one is $($key.Length) characters)." -ForegroundColor Yellow
-    Write-Host "Nothing was saved. Copy the key itself (not a command) and run this script again." -ForegroundColor Yellow
+if ($key.Length -lt 20 -or $key -match '\s' -or $key.StartsWith('&') -or $key -match '\.ps1') {
+    Write-Host "That doesn't look like a key ($($key.Length) characters). Nothing was saved." -ForegroundColor Yellow
+    Write-Host "Copy the key itself (not a command) and run this script again." -ForegroundColor Yellow
     Remove-Variable key
     exit 1
+}
+if (-not $key.StartsWith($prefix)) {
+    Write-Host "Note: $Provider keys usually start with '$prefix'. Saving it anyway; the check below will tell you if it works." -ForegroundColor Yellow
 }
 
 # Keep other settings; replace this key; drop anything that isn't a real key
@@ -32,8 +35,7 @@ if (Test-Path $envFile) {
         $k, $v = $_ -split '=', 2
         $k = $k.Trim(); $v = "$v".Trim()
         -not ($k -eq $name) -and
-        -not ($k -eq 'ANTHROPIC_API_KEY' -and $v -and -not $v.StartsWith('sk-ant-')) -and
-        -not ($k -eq 'GEMINI_API_KEY' -and $v -and -not $v.StartsWith('AIza'))
+        -not ($k -eq 'ANTHROPIC_API_KEY' -and $v -and -not $v.StartsWith('sk-ant-'))
     }
 }
 $lines += "$name=$key"
