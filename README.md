@@ -127,6 +127,18 @@ cd ../frontend
 npm install && npm run dev                           # http://localhost:5173
 ```
 
+**Port 8000 already in use?** Run the backend on another port and point the dev server's `/api` proxy at it with `VITE_API_TARGET` (default `http://localhost:8000`):
+
+```powershell
+cd backend; .venv\Scripts\python -m uvicorn netops.api.main:app --port 8020
+```
+
+```powershell
+cd frontend; $env:VITE_API_TARGET = 'http://localhost:8020'; npm run dev
+```
+
+You can also put `VITE_API_TARGET=http://localhost:8020` in `frontend/.env.local`. Docker and production builds are unaffected: there, the backend serves the UI itself on port 8000.
+
 **Try it:** click **Inject random fault**, then **Investigate**. Watch the agent work, review its diagnosis, and approve the fix. The topology turns green when the change is verified. Open **Answer key** to see what was injected.
 
 ## Tests
