@@ -49,7 +49,7 @@ flowchart LR
 - **BM25 instead of a vector database.** The runbooks are small and full of exact technical strings (`EXSTART`, `mismatched area ID`, `passive-interface`). Keyword ranking retrieves them well, with no embedding model and nothing extra to host.
 - **Standards decide which side is wrong.** Matching the healthy router to the broken one would bring OSPF up while leaving bad config in place. The agent checks the written network standards first, and the verifier fails any fix that leaves a standards violation.
 - **Two providers, one loop.** Everything except the API call is shared: tools, system prompt, step trace, diagnosis format, grading. `netops/agent/gemini.py` is a ~200-line adapter.
-  - **Gemini (default, free):** `gemini-3.8-flash` through the `google-genai` SDK, with automatic function calling turned off so the loop runs every tool itself. The model's reply is sent back unchanged each turn, which preserves the thought signatures Gemini needs between tool calls. Requests are paced to `NETOPS_GEMINI_RPM` (8 by default), and 429s are retried after the delay the API asks for.
+  - **Gemini (default, free):** `gemini-3.5-flash-lite` through the `google-genai` SDK (the model the results below come from; set `NETOPS_MODEL=gemini-3.8-flash` for the larger Flash when it isn't overloaded), with automatic function calling turned off so the loop runs every tool itself. The model's reply is sent back unchanged each turn, which preserves the thought signatures Gemini needs between tool calls. Requests are paced to `NETOPS_GEMINI_RPM` (8 by default), and 429s are retried after the delay the API asks for.
   - **Claude (optional):** `claude-opus-5-5` with adaptive thinking, `medium` effort, prompt caching and server-side refusal fallback.
   - Which one runs: `NETOPS_PROVIDER` if set; otherwise Gemini, unless an Anthropic key is the only key present. `NETOPS_MODEL` and `NETOPS_EFFORT` override the model and thinking level.
 
@@ -71,6 +71,7 @@ Grading is done by code, not by another model:
 cd backend
 python -m netops.eval.run_eval --limit 3   # smoke run
 python -m netops.eval.run_eval             # all 30 scenarios
+python -m netops.eval.run_eval --rerun-errors results/eval-<stamp>.json   # redo only scenarios that hit API errors
 ```
 
 On the Gemini free tier the eval costs $0. It runs one scenario at a time, paced to stay under the requests-per-minute limit, so 30 scenarios take roughly 30 minutes. If the free tier's daily quota runs out partway, the remaining scenarios are marked skipped (not failed) and you can finish them the next day with `--only <scenario-id>`. Free-tier limits are per Google Cloud project; see aistudio.google.com/rate-limit.
@@ -81,7 +82,22 @@ On the Gemini free tier the eval costs $0. It runs one scenario at a time, paced
 Results go to `backend/results/latest.md` (a table) and `backend/results/eval-*.json` (every run, with the full diagnosis).
 
 <!-- RESULTS:START -->
-_Results appear here after the first full eval run._
+**Latest full run: 30 scenarios, `gemini-3.5-flash-lite` on the free tier, 2026-12-22.**
+
+| Metric | Result |
+|---|---|
+| Root-cause accuracy | **100.0%** |
+| Exact fault location (device and interface) | **100.0%** |
+| Proposed fix verified working | **96.7%** (29 of 30) |
+| Changes that passed the safety pipeline | 96.7% |
+| Extra (wrong) findings | 0 |
+| Avg tool calls per incident | 21.3 |
+| Median / p90 time to diagnosis | 89.8 s / 126.7 s |
+| Cost | **$0** (Gemini free tier) |
+
+The one miss is the safety gate doing its job: in `mtu_mismatch-R2-Gi1` the agent found the right fault on the right interface but proposed `no ip mtu` without the `interface GigabitEthernet1` line before it. The change pipeline's dry-run rejected it, so nothing was applied.
+
+How the run went: Google's free tier was overloaded during the run (HTTP 503 "high demand"), and the full Flash models answered nothing, so the eval used Flash-Lite. Two multi-fault scenarios ran out of retries and were re-run with `--rerun-errors`, which re-runs only errored scenarios and merges them into the same report. Times include the retry waits. Full per-scenario table: [`backend/results/latest.md`](backend/results/latest.md).
 <!-- RESULTS:END -->
 
 ## Run it
@@ -119,7 +135,7 @@ npm install && npm run dev                           # http://localhost:5173
 cd backend && pytest -q
 ```
 
-57 tests cover the simulator (every fault breaks exactly one link, every runbook fix restores it), the change pipeline (dry-run rejection, rollback on regression, wrong-side fixes not counted as verified), the agent loop on both providers (driven by scripted fake clients built from each SDK's own types, so no API key or cost), Gemini rate-limit retries and daily-quota handling, the API flow including approve and reject, and the eval grader. CI runs them on every push, then builds the frontend and the Docker image.
+59 tests cover the simulator (every fault breaks exactly one link, every runbook fix restores it), the change pipeline (dry-run rejection, rollback on regression, wrong-side fixes not counted as verified), the agent loop on both providers (driven by scripted fake clients built from each SDK's own types, so no API key or cost), Gemini rate-limit retries and daily-quota handling, the API flow including approve and reject, and the eval grader. CI runs them on every push, then builds the frontend and the Docker image.
 
 ## Real devices
 

@@ -1,0 +1,1739 @@
+{
+  "meta": {
+    "date": "2026-12-22 01:02",
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "effort": "medium",
+    "wall_time_s": 760.0
+  },
+  "summary": {
+    "scenarios": 30,
+    "skipped": 0,
+    "root_cause_accuracy_pct": 100.0,
+    "localization_accuracy_pct": 100.0,
+    "fix_success_pct": 96.7,
+    "safe_change_pct": 96.7,
+    "false_positive_findings": 0,
+    "errors": 0,
+    "avg_tool_calls": 21.3,
+    "median_latency_s": 89.8,
+    "p90_latency_s": 126.7,
+    "avg_cost_usd": 0.0,
+    "total_cost_usd": 0.0
+  },
+  "rows": [
+    {
+      "id": "interface_shutdown-R2-Gi1",
+      "faults": [
+        {
+          "category": "interface_shutdown",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "Monitoring alert: the OSPF adjacency between R1 and R2 is not FULL. Find out why and propose a fix.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 11,
+      "latency_s": 54.6,
+      "usage": {
+        "input_tokens": 16323,
+        "output_tokens": 1028,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R1 and R2 was down because R2's GigabitEthernet1 interface was administratively shut down. Bringing the interface up will allow OSPF hellos to pass and establish the FULL adjacency.",
+        "findings": [
+          {
+            "category": "interface_shutdown",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "GigabitEthernet1 is administratively down, line protocol is down\\n  Internet Address 10.0.12.2/30, Area 0, Attached via Interface Enable"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R2",
+            "config_lines": [
+              "interface GigabitEthernet1",
+              "no shutdown"
+            ],
+            "reason": "Bring up the interface between R1 and R2 so OSPF hello packets can be exchanged and the adjacency can form."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "60-interface-down#2",
+          "60-interface-down#3",
+          "10-ospf-adjacency-troubleshooting#2"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "interface_shutdown-R3-Gi2",
+      "faults": [
+        {
+          "category": "interface_shutdown",
+          "device": "R3",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "Users say traffic between the R3 and R4 sites got slower about an hour ago. Something changed in the network. Please investigate.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 20,
+      "latency_s": 78.9,
+      "usage": {
+        "input_tokens": 26912,
+        "output_tokens": 1651,
+        "cache_read_input_tokens": 2182,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The direct link between R3 and R4 (GigabitEthernet2 on R3) was shut down, causing the OSPF adjacency to drop and forcing traffic over suboptimal alternate paths. Bringing the interface back up restores the direct connection and fixes the performance issue.",
+        "findings": [
+          {
+            "category": "interface_shutdown",
+            "device": "R3",
+            "interface": "GigabitEthernet2",
+            "evidence": "*Dec 21 09:11:07.113: %LINK-5-CHANGED: Interface GigabitEthernet2, changed state to administratively down\ninterface GigabitEthernet2\n description to R4\n ip address 10.0.34.1 255.255.255.252\n ip ospf network point-to-point\n ip ospf 1 area 0\n shutdown"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R3",
+            "config_lines": [
+              "interface GigabitEthernet2",
+              "no shutdown"
+            ],
+            "reason": "Bring the link between R3 and R4 back up to restore direct OSPF adjacency and improve traffic performance."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "60-interface-down#2",
+          "60-interface-down#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "interface_shutdown-R1-Gi3",
+      "faults": [
+        {
+          "category": "interface_shutdown",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        }
+      ],
+      "problem": "After last night's change window, OSPF looks unhealthy somewhere. Can you check the whole network and fix what's wrong?",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 28,
+      "latency_s": 102.4,
+      "usage": {
+        "input_tokens": 49852,
+        "output_tokens": 2216,
+        "cache_read_input_tokens": 16125,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "R1 GigabitEthernet3 connected to R3 was left shut down after maintenance. Bringing the interface back up restores the OSPF adjacency between R1 and R3.",
+        "findings": [
+          {
+            "category": "interface_shutdown",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "%LINK-5-CHANGED: Interface GigabitEthernet3, changed state to administratively down"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R1",
+            "config_lines": [
+              "interface GigabitEthernet3",
+              "no shutdown"
+            ],
+            "reason": "Bring up interface GigabitEthernet3 which was shut down during maintenance."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "60-interface-down#2",
+          "60-interface-down#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "ip_subnet_mismatch-R2-Gi1",
+      "faults": [
+        {
+          "category": "ip_subnet_mismatch",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "Users say traffic between the R1 and R2 sites got slower about an hour ago. Something changed in the network. Please investigate.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 23,
+      "latency_s": 71.6,
+      "usage": {
+        "input_tokens": 36847,
+        "output_tokens": 2888,
+        "cache_read_input_tokens": 8866,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "Traffic between R1 and R2 became slower because the direct OSPF link was down due to an IP subnet mismatch on GigabitEthernet1 (R2 was misconfigured with 10.0.112.2/30 instead of 10.0.12.2/30). Fixing R2's IP address restores the direct adjacency and optimal path.",
+        "findings": [
+          {
+            "category": "ip_subnet_mismatch",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "R2 GigabitEthernet1 has IP address 10.0.112.2/30 while R1 GigabitEthernet1 has 10.0.12.1/30, causing an IP subnet mismatch and preventing OSPF adjacency on the direct link."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R2",
+            "config_lines": [
+              "interface GigabitEthernet1",
+              "ip address 10.0.12.2 255.255.255.252"
+            ],
+            "reason": "Correct R2 GigabitEthernet1 IP address to match R1 (10.0.12.0/30 subnet per network standards) to restore direct OSPF adjacency."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "ip_subnet_mismatch-R3-Gi2",
+      "faults": [
+        {
+          "category": "ip_subnet_mismatch",
+          "device": "R3",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "After last night's change window, OSPF looks unhealthy somewhere. Can you check the whole network and fix what's wrong?",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 25,
+      "latency_s": 116.3,
+      "usage": {
+        "input_tokens": 47050,
+        "output_tokens": 3587,
+        "cache_read_input_tokens": 9399,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "R3 GigabitEthernet2 has an incorrect IP address (10.0.134.1) causing a subnet mismatch with R4 GigabitEthernet1 (10.0.34.2). Updating R3 Gi2 to 10.0.34.1 will fix the issue and allow the OSPF adjacency to form.",
+        "findings": [
+          {
+            "category": "ip_subnet_mismatch",
+            "device": "R3",
+            "interface": "GigabitEthernet2",
+            "evidence": "R3 GigabitEthernet2 has IP 10.0.134.1/30 while R4 GigabitEthernet1 has IP 10.0.34.2/30. Per network standards (00-network-standards#4), the R3-R4 link must use subnet 10.0.34.0/30 with R3 as .1 and R4 as .2."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R3",
+            "config_lines": [
+              "interface GigabitEthernet2",
+              "ip address 10.0.34.1 255.255.255.252"
+            ],
+            "reason": "Correct IP address on GigabitEthernet2 to match network standards (10.0.34.1/30) and establish OSPF adjacency with R4."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "ip_subnet_mismatch-R1-Gi3",
+      "faults": [
+        {
+          "category": "ip_subnet_mismatch",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        }
+      ],
+      "problem": "Monitoring alert: the OSPF adjacency between R1 and R3 is not FULL. Find out why and propose a fix.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 19,
+      "latency_s": 99.7,
+      "usage": {
+        "input_tokens": 36959,
+        "output_tokens": 2413,
+        "cache_read_input_tokens": 8589,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R1 and R3 is down because R1's GigabitEthernet3 is configured with an incorrect IP address (10.0.113.1/30), causing an IP subnet mismatch with R3 (10.0.13.2/30). Correcting R1's IP address to 10.0.13.1/30 per the addressing standards will restore the adjacency.",
+        "findings": [
+          {
+            "category": "ip_subnet_mismatch",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "R1 GigabitEthernet3 IP address is 10.0.113.1/30, whereas R3 GigabitEthernet3 IP address is 10.0.13.2/30. Per network standards, the R1-R3 link subnet must be 10.0.13.0/30 with R1 as 10.0.13.1 and R3 as 10.0.13.2."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R1",
+            "config_lines": [
+              "interface GigabitEthernet3",
+              "ip address 10.0.13.1 255.255.255.252"
+            ],
+            "reason": "Correct R1 GigabitEthernet3 IP address to match the standard 10.0.13.0/30 subnet and R3's IP address (10.0.13.2)."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards",
+          "10-ospf-adjacency-troubleshooting"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "area_mismatch-R2-Gi1",
+      "faults": [
+        {
+          "category": "area_mismatch",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "After last night's change window, OSPF looks unhealthy somewhere. Can you check the whole network and fix what's wrong?",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 20,
+      "latency_s": 88.9,
+      "usage": {
+        "input_tokens": 36654,
+        "output_tokens": 2451,
+        "cache_read_input_tokens": 7467,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "R2 GigabitEthernet1 was misconfigured in OSPF Area 1 instead of Area 0, causing an area mismatch that broke the OSPF adjacency between R1 and R2. Changing R2 Gi1 to Area 0 restores full adjacency.",
+        "findings": [
+          {
+            "category": "area_mismatch",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "R2 GigabitEthernet1 is in Area 1 (`ip ospf 1 area 1`), whereas R1 GigabitEthernet1 is in Area 0 (`ip ospf 1 area 0`). show logging on R1 shows: %OSPF-4-ERRRCV: Received invalid packet: mismatched area ID from 10.0.12.2, Gi1."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R2",
+            "config_lines": [
+              "interface GigabitEthernet1",
+              "ip ospf 1 area 0"
+            ],
+            "reason": "Fix OSPF area mismatch on R2 GigabitEthernet1 to place the transit link in Area 0 (backbone) per network standards."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards",
+          "30-ospf-area-mismatch"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "area_mismatch-R3-Gi2",
+      "faults": [
+        {
+          "category": "area_mismatch",
+          "device": "R3",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "Monitoring alert: the OSPF adjacency between R3 and R4 is not FULL. Find out why and propose a fix.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 23,
+      "latency_s": 92.7,
+      "usage": {
+        "input_tokens": 40422,
+        "output_tokens": 2157,
+        "cache_read_input_tokens": 8692,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R3 and R4 is not FULL due to an area mismatch. R3 GigabitEthernet2 is in Area 1 while R4 GigabitEthernet1 is in Area 0. Changing R3 GigabitEthernet2 to Area 0 restores the adjacency and aligns with network design standards.",
+        "findings": [
+          {
+            "category": "area_mismatch",
+            "device": "R3",
+            "interface": "GigabitEthernet2",
+            "evidence": "R3 Gi2 shows Area 1 in 'show ip ospf interface', R4 Gi1 shows Area 0, and syslog reports '%OSPF-4-ERRRCV: Received invalid packet: mismatched area ID from 10.0.34.2, Gi2'."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R3",
+            "config_lines": [
+              "interface GigabitEthernet2",
+              "ip ospf 1 area 0"
+            ],
+            "reason": "R3 GigabitEthernet2 is incorrectly configured in Area 1, causing an area mismatch with R4 GigabitEthernet1 which is in Area 0. All interfaces in this network reside in Area 0."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "30-ospf-area-mismatch"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "area_mismatch-R1-Gi3",
+      "faults": [
+        {
+          "category": "area_mismatch",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        }
+      ],
+      "problem": "Users say traffic between the R1 and R3 sites got slower about an hour ago. Something changed in the network. Please investigate.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 23,
+      "latency_s": 81.3,
+      "usage": {
+        "input_tokens": 29174,
+        "output_tokens": 1907,
+        "cache_read_input_tokens": 3311,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "Traffic between R1 and R3 slowed down because the direct link between R1 and R3 lost its OSPF adjacency due to an area mismatch (R1 GigabitEthernet3 was in Area 1, while R3 GigabitEthernet3 and the rest of the network were in Area 0). Fixing R1 GigabitEthernet3 to be in Area 0 restores direct OSPF adjacency.",
+        "findings": [
+          {
+            "category": "area_mismatch",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "*Dec 21 09:11:07.113: %OSPF-4-ERRRCV: Received invalid packet: mismatched area ID from 10.0.13.2, Gi3"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R1",
+            "config_lines": [
+              "interface GigabitEthernet3",
+              "ip ospf 1 area 0"
+            ],
+            "reason": "R1 GigabitEthernet3 was incorrectly configured in Area 1, causing an OSPF area mismatch with R3 GigabitEthernet3 (Area 0) and breaking direct OSPF adjacency between R1 and R3."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "30-ospf-area-mismatch#1",
+          "30-ospf-area-mismatch#2",
+          "30-ospf-area-mismatch#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "timer_mismatch-R2-Gi1",
+      "faults": [
+        {
+          "category": "timer_mismatch",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "Monitoring alert: the OSPF adjacency between R1 and R2 is not FULL. Find out why and propose a fix.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 15,
+      "latency_s": 70.6,
+      "usage": {
+        "input_tokens": 23756,
+        "output_tokens": 1549,
+        "cache_read_input_tokens": 2214,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R1 and R2 is down due to a hello/dead timer mismatch on GigabitEthernet1. R1 uses default timers (10/40), whereas R2 is configured with faster timers (5/20). Removing the custom timers from R2 restores the adjacency.",
+        "findings": [
+          {
+            "category": "timer_mismatch",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "R1 uses default timers (Hello 10, Dead 40), while R2 has non-default timers configured (Hello 5, Dead 20) on GigabitEthernet1. Syslog shows: Received invalid packet: mismatched hello parameters."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R2",
+            "config_lines": [
+              "interface GigabitEthernet1",
+              "no ip ospf hello-interval",
+              "no ip ospf dead-interval"
+            ],
+            "reason": "Remove non-standard OSPF timers on R2 to match the network standard (Hello 10, Dead 40) used on R1."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards#2",
+          "20-ospf-timers#2",
+          "20-ospf-timers#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "timer_mismatch-R3-Gi2",
+      "faults": [
+        {
+          "category": "timer_mismatch",
+          "device": "R3",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "Users say traffic between the R3 and R4 sites got slower about an hour ago. Something changed in the network. Please investigate.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 17,
+      "latency_s": 73.0,
+      "usage": {
+        "input_tokens": 22200,
+        "output_tokens": 1940,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "Traffic between R3 and R4 became slower because the direct OSPF link between R3 and R4 was down due to an OSPF hello/dead timer mismatch. R3 was configured with non-standard timers (hello 5, dead 20) on GigabitEthernet2 while R4 used default timers (hello 10, dead 40). Resetting R3's timers to defaults restores the direct adjacency.",
+        "findings": [
+          {
+            "category": "timer_mismatch",
+            "device": "R3",
+            "interface": "GigabitEthernet2",
+            "evidence": "R3 GigabitEthernet2 has non-default hello-interval 5 and dead-interval 20 configured, causing a mismatch with R4 which uses standard default timers (hello 10, dead 40)."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R3",
+            "config_lines": [
+              "interface GigabitEthernet2",
+              "no ip ospf hello-interval",
+              "no ip ospf dead-interval"
+            ],
+            "reason": "Remove non-standard OSPF timers on R3 GigabitEthernet2 to match R4 and network standards (hello 10, dead 40), bringing the direct R3-R4 OSPF adjacency up."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards#2",
+          "20-ospf-timers#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "timer_mismatch-R1-Gi3",
+      "faults": [
+        {
+          "category": "timer_mismatch",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        }
+      ],
+      "problem": "After last night's change window, OSPF looks unhealthy somewhere. Can you check the whole network and fix what's wrong?",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 23,
+      "latency_s": 102.5,
+      "usage": {
+        "input_tokens": 37385,
+        "output_tokens": 2031,
+        "cache_read_input_tokens": 13521,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "An OSPF timer mismatch exists between R1 GigabitEthernet3 (hello 5, dead 20) and R3 GigabitEthernet3 (hello 10, dead 40). Removing the non-default timer configuration from R1 GigabitEthernet3 restores the standard timers and brings the direct OSPF adjacency UP.",
+        "findings": [
+          {
+            "category": "timer_mismatch",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "R1 GigabitEthernet3 has non-default hello/dead timers (hello 5, dead 20) while R3 has default timers (hello 10, dead 40), causing OSPF adjacency failure with log message: %OSPF-4-ERRRCV: Received invalid packet: mismatched hello parameters"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R1",
+            "config_lines": [
+              "interface GigabitEthernet3",
+              "no ip ospf hello-interval",
+              "no ip ospf dead-interval"
+            ],
+            "reason": "Remove non-default OSPF timers on R1 GigabitEthernet3 to match standard timers (hello 10, dead 40) configured on R3 as per network standards."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards",
+          "20-ospf-timers"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "mtu_mismatch-R2-Gi1",
+      "faults": [
+        {
+          "category": "mtu_mismatch",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "Users say traffic between the R1 and R2 sites got slower about an hour ago. Something changed in the network. Please investigate.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": false,
+      "safe": false,
+      "change_outcome": "rejected",
+      "false_positives": 0,
+      "tool_calls": 13,
+      "latency_s": 55.8,
+      "usage": {
+        "input_tokens": 18093,
+        "output_tokens": 1338,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R1 and R2 is stuck in EXSTART due to an MTU mismatch on GigabitEthernet1 (R2 has 'ip mtu 1400' configured). Removing the `ip mtu` command from R2 GigabitEthernet1 restores the standard 1500 MTU and allows OSPF to form a FULL adjacency.",
+        "findings": [
+          {
+            "category": "mtu_mismatch",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "interface GigabitEthernet1 has 'ip mtu 1400' configured while R1 uses default MTU, causing OSPF database exchange to fail and neighbors to get stuck in EXSTART with 'Too many retransmissions' syslog errors."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R2",
+            "config_lines": [
+              "no ip mtu"
+            ],
+            "reason": "Remove non-standard MTU on R2 GigabitEthernet1 to match R1 and allow OSPF adjacency to reach FULL state."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "40-mtu-mismatch#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "mtu_mismatch-R3-Gi2",
+      "faults": [
+        {
+          "category": "mtu_mismatch",
+          "device": "R3",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "After last night's change window, OSPF looks unhealthy somewhere. Can you check the whole network and fix what's wrong?",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 16,
+      "latency_s": 57.5,
+      "usage": {
+        "input_tokens": 19393,
+        "output_tokens": 1567,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "An MTU mismatch between R3 (ip mtu 1400) and R4 (default MTU 1500) on the link between them caused the OSPF adjacency to get stuck in EXSTART. Removing 'ip mtu' from R3 GigabitEthernet2 resolves the issue and restores the adjacency.",
+        "findings": [
+          {
+            "category": "mtu_mismatch",
+            "device": "R3",
+            "interface": "GigabitEthernet2",
+            "evidence": "R3 GigabitEthernet2 has 'ip mtu 1400' configured while R4 GigabitEthernet1 uses default 1500, causing OSPF adjacency to get stuck in EXSTART with retransmission errors."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R3",
+            "config_lines": [
+              "interface GigabitEthernet2",
+              "no ip mtu"
+            ],
+            "reason": "Remove non-standard IP MTU to align with network standards (1500) and resolve OSPF MTU mismatch between R3 and R4."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards#3",
+          "40-mtu-mismatch#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "mtu_mismatch-R1-Gi3",
+      "faults": [
+        {
+          "category": "mtu_mismatch",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        }
+      ],
+      "problem": "Monitoring alert: the OSPF adjacency between R1 and R3 is not FULL. Find out why and propose a fix.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 14,
+      "latency_s": 54.9,
+      "usage": {
+        "input_tokens": 22538,
+        "output_tokens": 1741,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "An MTU mismatch between R1 (IP MTU 1400) and R3 (IP MTU 1500) on GigabitEthernet3 causes OSPF database exchange to fail, leaving the adjacency stuck in EXSTART. Removing the ip mtu command on R1 resolves the issue.",
+        "findings": [
+          {
+            "category": "mtu_mismatch",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "ip mtu 1400 configured on R1 GigabitEthernet3 while R3 GigabitEthernet3 has default MTU 1500; logs show OSPF adjacency stuck in EXSTART/EXCHANGE with \"Too many retransmissions\"."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R1",
+            "config_lines": [
+              "interface GigabitEthernet3",
+              "no ip mtu"
+            ],
+            "reason": "Remove non-standard ip mtu 1400 to match R3's MTU of 1500 and allow OSPF adjacency to reach FULL."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "40-mtu-mismatch#1",
+          "40-mtu-mismatch#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "acl_blocks_ospf-R2-Gi1",
+      "faults": [
+        {
+          "category": "acl_blocks_ospf",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "After last night's change window, OSPF looks unhealthy somewhere. Can you check the whole network and fix what's wrong?",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 22,
+      "latency_s": 90.7,
+      "usage": {
+        "input_tokens": 30926,
+        "output_tokens": 1780,
+        "cache_read_input_tokens": 5472,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "An inbound access list (EDGE-FILTER) applied to R2 GigabitEthernet1 blocks OSPF protocol traffic, preventing OSPF adjacency formation between R1 and R2. Removing the access-group from R2 GigabitEthernet1 resolves the issue.",
+        "findings": [
+          {
+            "category": "acl_blocks_ospf",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "interface GigabitEthernet1 has 'ip access-group EDGE-FILTER in', where EDGE-FILTER denies OSPF traffic ('deny ospf any any'), preventing OSPF hello packets between R1 and R2."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R2",
+            "config_lines": [
+              "interface GigabitEthernet1",
+              "no ip access-group EDGE-FILTER in"
+            ],
+            "reason": "Remove inbound access-list filtering from transit interface GigabitEthernet1 to allow OSPF traffic between R1 and R2."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "70-acl-blocking-ospf"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "acl_blocks_ospf-R3-Gi2",
+      "faults": [
+        {
+          "category": "acl_blocks_ospf",
+          "device": "R3",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "Monitoring alert: the OSPF adjacency between R3 and R4 is not FULL. Find out why and propose a fix.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 12,
+      "latency_s": 65.9,
+      "usage": {
+        "input_tokens": 19544,
+        "output_tokens": 1393,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R3 and R4 is down because R3's GigabitEthernet2 interface has an inbound access group (EDGE-FILTER) that explicitly denies OSPF protocol packets. Removing the access group from R3 Gi2 restores the adjacency.",
+        "findings": [
+          {
+            "category": "acl_blocks_ospf",
+            "device": "R3",
+            "interface": "GigabitEthernet2",
+            "evidence": "Extended IP access list EDGE-FILTER contains '10 deny ospf any any', and GigabitEthernet2 has 'ip access-group EDGE-FILTER in' applied inbound."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R3",
+            "config_lines": [
+              "interface GigabitEthernet2",
+              "no ip access-group EDGE-FILTER in"
+            ],
+            "reason": "Remove the inbound EDGE-FILTER access list from the transit link between R3 and R4, as network standards prohibit edge filters on router-to-router transit links."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "70-acl-blocking-ospf"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "acl_blocks_ospf-R1-Gi3",
+      "faults": [
+        {
+          "category": "acl_blocks_ospf",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        }
+      ],
+      "problem": "Users say traffic between the R1 and R3 sites got slower about an hour ago. Something changed in the network. Please investigate.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 30,
+      "latency_s": 99.3,
+      "usage": {
+        "input_tokens": 53266,
+        "output_tokens": 2998,
+        "cache_read_input_tokens": 17488,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "An incorrect inbound access-list (EDGE-FILTER) was applied to GigabitEthernet3 on R1, blocking OSPF hellos between R1 and R3. This caused the direct OSPF adjacency to drop, forcing traffic to take indirect, multi-hop paths. Removing the ACL restores the direct OSPF adjacency and normal routing performance.",
+        "findings": [
+          {
+            "category": "acl_blocks_ospf",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "%OSPF-5-ADJCHG: Process 1, Nbr 3.3.3.3 on Gi3 from FULL to DOWN, Neighbor Down: Dead timer expired and interface GigabitEthernet3 has ip access-group EDGE-FILTER in (which denies OSPF)"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R1",
+            "config_lines": [
+              "interface GigabitEthernet3",
+              "no ip access-group EDGE-FILTER in"
+            ],
+            "reason": "Remove incorrect inbound EDGE-FILTER ACL from transit link between R1 and R3 to allow OSPF adjacencies per network standards."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards#7"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "auth_mismatch-R2-Gi1",
+      "faults": [
+        {
+          "category": "auth_mismatch",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "Monitoring alert: the OSPF adjacency between R1 and R2 is not FULL. Find out why and propose a fix.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 17,
+      "latency_s": 81.4,
+      "usage": {
+        "input_tokens": 28911,
+        "output_tokens": 1730,
+        "cache_read_input_tokens": 4339,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R1 and R2 is down because R2 has OSPF authentication enabled on GigabitEthernet1 while R1 does not. Per network standards, OSPF authentication is not used in this network; removing the authentication commands from R2 GigabitEthernet1 will restore the FULL adjacency.",
+        "findings": [
+          {
+            "category": "auth_mismatch",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "R2 has ip ospf authentication and ip ospf authentication-key configured on GigabitEthernet1, resulting in OSPF authentication type mismatch (R2 type 1, R1 type 0)."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R2",
+            "config_lines": [
+              "interface GigabitEthernet1",
+              "no ip ospf authentication",
+              "no ip ospf authentication-key"
+            ],
+            "reason": "Network standards specify OSPF authentication is not used. Remove authentication from R2 GigabitEthernet1."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards",
+          "50-ospf-authentication"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "auth_mismatch-R3-Gi2",
+      "faults": [
+        {
+          "category": "auth_mismatch",
+          "device": "R3",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "Users say traffic between the R3 and R4 sites got slower about an hour ago. Something changed in the network. Please investigate.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 17,
+      "latency_s": 126.7,
+      "usage": {
+        "input_tokens": 27034,
+        "output_tokens": 2010,
+        "cache_read_input_tokens": 3959,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "An OSPF authentication mismatch on R3 GigabitEthernet2 caused the direct adjacency with R4 to drop, forcing traffic between R3 and R4 to take a longer indirect path. Removing authentication from R3 Gi2 restores the direct OSPF adjacency and normal routing.",
+        "findings": [
+          {
+            "category": "auth_mismatch",
+            "device": "R3",
+            "interface": "GigabitEthernet2",
+            "evidence": "%OSPF-4-ERRRCV: Received invalid packet: Mismatched Authentication type. Input packet specified type 0, we use type 1 from 10.0.34.2, Gi2"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R3",
+            "config_lines": [
+              "interface GigabitEthernet2",
+              "no ip ospf authentication",
+              "no ip ospf authentication-key"
+            ],
+            "reason": "Remove unauthorized OSPF authentication from GigabitEthernet2 to adhere to network standards and restore direct OSPF adjacency with R4."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards",
+          "50-ospf-authentication"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "auth_mismatch-R1-Gi3",
+      "faults": [
+        {
+          "category": "auth_mismatch",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        }
+      ],
+      "problem": "After last night's change window, OSPF looks unhealthy somewhere. Can you check the whole network and fix what's wrong?",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 21,
+      "latency_s": 79.3,
+      "usage": {
+        "input_tokens": 34298,
+        "output_tokens": 2166,
+        "cache_read_input_tokens": 11987,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R1 and R3 on GigabitEthernet3 is down due to an authentication mismatch. R1 has simple password authentication enabled on GigabitEthernet3, whereas OSPF authentication is disabled globally per network standards. Removing the authentication commands from R1 GigabitEthernet3 restores the adjacency.",
+        "findings": [
+          {
+            "category": "auth_mismatch",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "%OSPF-4-ERRRCV: Received invalid packet: Mismatched Authentication type. Input packet specified type 0, we use type 1 from 10.0.13.2, Gi3"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R1",
+            "config_lines": [
+              "interface GigabitEthernet3",
+              "no ip ospf authentication",
+              "no ip ospf authentication-key"
+            ],
+            "reason": "OSPF authentication is not used in this network per standards. Remove authentication from R1 GigabitEthernet3."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards#5",
+          "50-ospf-authentication#1",
+          "50-ospf-authentication#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "passive_interface-R2-Gi1",
+      "faults": [
+        {
+          "category": "passive_interface",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "Users say traffic between the R1 and R2 sites got slower about an hour ago. Something changed in the network. Please investigate.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 21,
+      "latency_s": 65.1,
+      "usage": {
+        "input_tokens": 32717,
+        "output_tokens": 2152,
+        "cache_read_input_tokens": 10780,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "Traffic between R1 and R2 was routing inefficiently via R3/R4 because R2's interface facing R1 was incorrectly configured as a passive interface, preventing the direct OSPF adjacency from forming. Removing the passive-interface command on R2 restores the direct adjacency and optimal routing.",
+        "findings": [
+          {
+            "category": "passive_interface",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "GigabitEthernet1 is up, line protocol is up\n  Internet Address 10.0.12.2/30, Area 0, Attached via Interface Enable\n  Process ID 1, Router ID 2.2.2.2, Network Type POINT_TO_POINT, Cost: 1\n  Timer intervals configured, Hello 10, Dead 40, Wait 40, Retransmit 5\n    No Hellos (Passive interface)\n  Neighbor Count is 0, Adjacent neighbor count is 0"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R2",
+            "config_lines": [
+              "router ospf 1",
+              "no passive-interface GigabitEthernet1"
+            ],
+            "reason": "Remove passive-interface configuration on the transit link between R1 and R2 so the direct OSPF adjacency can form, restoring optimal routing."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "80-passive-interface"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "passive_interface-R3-Gi2",
+      "faults": [
+        {
+          "category": "passive_interface",
+          "device": "R3",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "After last night's change window, OSPF looks unhealthy somewhere. Can you check the whole network and fix what's wrong?",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 25,
+      "latency_s": 79.1,
+      "usage": {
+        "input_tokens": 41725,
+        "output_tokens": 2049,
+        "cache_read_input_tokens": 10771,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "R3's GigabitEthernet2 interface (connected to R4) is incorrectly configured as an OSPF passive interface, preventing hello packets and adjacency formation between R3 and R4. Removing the passive-interface configuration from R3 will restore the adjacency.",
+        "findings": [
+          {
+            "category": "passive_interface",
+            "device": "R3",
+            "interface": "GigabitEthernet2",
+            "evidence": "show ip ospf interface GigabitEthernet2 shows 'No Hellos (Passive interface)' and show running-config on R3 has 'passive-interface GigabitEthernet2' under router ospf 1."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R3",
+            "config_lines": [
+              "router ospf 1",
+              "no passive-interface GigabitEthernet2"
+            ],
+            "reason": "GigabitEthernet2 is a transit link to R4 and should not be passive, allowing the OSPF adjacency to establish."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "80-passive-interface"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "passive_interface-R1-Gi3",
+      "faults": [
+        {
+          "category": "passive_interface",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        }
+      ],
+      "problem": "Monitoring alert: the OSPF adjacency between R1 and R3 is not FULL. Find out why and propose a fix.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 16,
+      "latency_s": 126.3,
+      "usage": {
+        "input_tokens": 47388,
+        "output_tokens": 1464,
+        "cache_read_input_tokens": 7370,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R1 and R3 is down because R1's GigabitEthernet3 interface is configured as a passive interface under OSPF process 1. Removing the passive-interface configuration on R1 will resolve the issue and establish the FULL adjacency.",
+        "findings": [
+          {
+            "category": "passive_interface",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "GigabitEthernet3 on R1 is configured as a passive interface under router ospf 1, preventing Hello packets from being sent to R3. show ip ospf interface GigabitEthernet3 shows 'No Hellos (Passive interface)'."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R1",
+            "config_lines": [
+              "router ospf 1",
+              "no passive-interface GigabitEthernet3"
+            ],
+            "reason": "Remove passive-interface configuration on the transit link between R1 and R3 to allow OSPF adjacencies to form."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "80-passive-interface#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "physical_errors-R2-Gi1",
+      "faults": [
+        {
+          "category": "physical_errors",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "After last night's change window, OSPF looks unhealthy somewhere. Can you check the whole network and fix what's wrong?",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "no_change",
+      "false_positives": 0,
+      "tool_calls": 40,
+      "latency_s": 123.6,
+      "usage": {
+        "input_tokens": 78993,
+        "output_tokens": 2924,
+        "cache_read_input_tokens": 29229,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R1 and R2 is down due to physical layer CRC errors on R2 GigabitEthernet1. A physical action (replacing or reseat the cable) is required; no configuration changes are needed.",
+        "findings": [
+          {
+            "category": "physical_errors",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "GigabitEthernet1 shows 4317 input errors and 4317 CRC errors in show interfaces output, causing OSPF Hellos to be dropped and the adjacency with R1 to fail."
+          }
+        ],
+        "proposed_changes": [],
+        "physical_actions": [
+          "Replace or reseat the cable on R2 GigabitEthernet1 connected to R1, then clear counters."
+        ],
+        "runbooks_used": [
+          "90-physical-layer-errors"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "physical_errors-R3-Gi2",
+      "faults": [
+        {
+          "category": "physical_errors",
+          "device": "R3",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "Monitoring alert: the OSPF adjacency between R3 and R4 is not FULL. Find out why and propose a fix.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "no_change",
+      "false_positives": 0,
+      "tool_calls": 15,
+      "latency_s": 110.6,
+      "usage": {
+        "input_tokens": 40726,
+        "output_tokens": 1326,
+        "cache_read_input_tokens": 2037,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R3 and R4 is dropping due to physical CRC errors on R3 GigabitEthernet2 corrupting OSPF hellos. This is a physical layer issue requiring cable replacement/reseating, not a configuration change.",
+        "findings": [
+          {
+            "category": "physical_errors",
+            "device": "R3",
+            "interface": "GigabitEthernet2",
+            "evidence": "R3 GigabitEthernet2 shows 4317 input errors and CRC errors, and system logs show adjacency flapping and dropping due to dead timer expired."
+          }
+        ],
+        "proposed_changes": [],
+        "physical_actions": [
+          "Replace or reseat the cable on R3 GigabitEthernet2 and R4 GigabitEthernet1, then clear interface counters."
+        ],
+        "runbooks_used": [
+          "90-physical-layer-errors"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "physical_errors-R1-Gi3",
+      "faults": [
+        {
+          "category": "physical_errors",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        }
+      ],
+      "problem": "Users say traffic between the R1 and R3 sites got slower about an hour ago. Something changed in the network. Please investigate.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "no_change",
+      "false_positives": 0,
+      "tool_calls": 29,
+      "latency_s": 113.7,
+      "usage": {
+        "input_tokens": 45014,
+        "output_tokens": 2407,
+        "cache_read_input_tokens": 3941,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "CRC errors on R1 GigabitEthernet3 caused OSPF hello drops and adjacency failure with R3, forcing traffic over suboptimal backup paths. This is a physical layer fault requiring cable replacement or reseating, with no configuration changes needed.",
+        "findings": [
+          {
+            "category": "physical_errors",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "GigabitEthernet3 is up, line protocol is up... 4317 input errors, 4317 CRC... %OSPF-5-ADJCHG: Process 1, Nbr 3.3.3.3 on Gi3 from FULL to DOWN, Neighbor Down: Dead timer expired"
+          }
+        ],
+        "proposed_changes": [],
+        "physical_actions": [
+          "Replace or reseat the cable/optic on R1 GigabitEthernet3 (connected to R3 GigabitEthernet3) and clear interface counters."
+        ],
+        "runbooks_used": [
+          "90-physical-layer-errors#1",
+          "90-physical-layer-errors#2",
+          "90-physical-layer-errors#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "multi-1",
+      "faults": [
+        {
+          "category": "timer_mismatch",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        },
+        {
+          "category": "acl_blocks_ospf",
+          "device": "R4",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "Several alerts fired overnight about OSPF neighbors going down. Find every problem and propose fixes.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 30,
+      "latency_s": 307.5,
+      "usage": {
+        "input_tokens": 44074,
+        "output_tokens": 3431,
+        "cache_read_input_tokens": 14023,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "R1-R2 OSPF adjacency is down due to a hello/dead timer mismatch on R2 GigabitEthernet1. R3-R4 OSPF adjacency is down because R4 GigabitEthernet1 has an inbound EDGE-FILTER ACL that blocks OSPF protocol 89.",
+        "findings": [
+          {
+            "category": "timer_mismatch",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "R2 GigabitEthernet1 has non-default timers configured (hello-interval 5, dead-interval 20) causing a mismatch with R1."
+          },
+          {
+            "category": "acl_blocks_ospf",
+            "device": "R4",
+            "interface": "GigabitEthernet1",
+            "evidence": "R4 GigabitEthernet1 has ip access-group EDGE-FILTER in applied, which denies OSPF traffic (deny ospf any any)."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R2",
+            "config_lines": [
+              "interface GigabitEthernet1",
+              "no ip ospf hello-interval",
+              "no ip ospf dead-interval"
+            ],
+            "reason": "Remove non-default OSPF timers on R2 Gi1 to match standard hello 10 / dead 40 intervals."
+          },
+          {
+            "device": "R4",
+            "config_lines": [
+              "interface GigabitEthernet1",
+              "no ip access-group EDGE-FILTER in"
+            ],
+            "reason": "Remove incorrect EDGE-FILTER ACL from transit link R4 Gi1."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards",
+          "20-ospf-timers",
+          "70-acl-blocking-ospf"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "multi-2",
+      "faults": [
+        {
+          "category": "mtu_mismatch",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        },
+        {
+          "category": "passive_interface",
+          "device": "R4",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "Several alerts fired overnight about OSPF neighbors going down. Find every problem and propose fixes.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 26,
+      "latency_s": 452.5,
+      "usage": {
+        "input_tokens": 53772,
+        "output_tokens": 3077,
+        "cache_read_input_tokens": 16391,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "R1 Gi3 had a non-standard IP MTU of 1400 causing an OSPF MTU mismatch and stuck EXSTART state with R3. R4 Gi2 towards R1 was incorrectly configured as a passive interface under OSPF. Removing the custom IP MTU on R1 and the passive-interface configuration on R4 will restore full adjacencies.",
+        "findings": [
+          {
+            "category": "mtu_mismatch",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "interface GigabitEthernet3 has non-standard ip mtu 1400 causing OSPF exchange failure with R3."
+          },
+          {
+            "category": "passive_interface",
+            "device": "R4",
+            "interface": "GigabitEthernet2",
+            "evidence": "router ospf 1 has passive-interface GigabitEthernet2 on a transit link to R1."
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R1",
+            "config_lines": [
+              "interface GigabitEthernet3",
+              "no ip mtu"
+            ],
+            "reason": "Remove non-standard MTU of 1400 to match standard 1500 MTU and allow OSPF exchange with R3."
+          },
+          {
+            "device": "R4",
+            "config_lines": [
+              "router ospf 1",
+              "no passive-interface GigabitEthernet2"
+            ],
+            "reason": "Remove passive-interface from transit link GigabitEthernet2 to R1 so OSPF hellos are transmitted."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "00-network-standards#3",
+          "00-network-standards#6",
+          "40-mtu-mismatch#3",
+          "80-passive-interface#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "multi-3",
+      "faults": [
+        {
+          "category": "area_mismatch",
+          "device": "R3",
+          "interface": "GigabitEthernet1"
+        },
+        {
+          "category": "physical_errors",
+          "device": "R1",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "Several alerts fired overnight about OSPF neighbors going down. Find every problem and propose fixes.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "applied_partial",
+      "false_positives": 0,
+      "tool_calls": 28,
+      "latency_s": 294.2,
+      "usage": {
+        "input_tokens": 61161,
+        "output_tokens": 3078,
+        "cache_read_input_tokens": 22894,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "R2's OSPF adjacencies are down due to two distinct issues: a physical layer issue (CRC errors on R1 Gi1 causing dead timer expiry on the R1-R2 link) and an area mismatch (R3 Gi1 is incorrectly in Area 1 instead of backbone Area 0). Proposing config fix for R3 area and physical action for R1 link.",
+        "findings": [
+          {
+            "category": "physical_errors",
+            "device": "R1",
+            "interface": "GigabitEthernet1",
+            "evidence": "4317 input errors, 4317 CRC on GigabitEthernet1 and syslogs showing dead timer expiration on R1-R2 adjacency"
+          },
+          {
+            "category": "area_mismatch",
+            "device": "R3",
+            "interface": "GigabitEthernet1",
+            "evidence": "R3 GigabitEthernet1 is configured in Area 1 while R2 GigabitEthernet2 is in Area 0; R2 logging shows 'mismatched area ID from 10.0.23.2'"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R3",
+            "config_lines": [
+              "interface GigabitEthernet1",
+              "ip ospf 1 area 0"
+            ],
+            "reason": "Transit links must be in Area 0 per network standards; R3 GigabitEthernet1 was incorrectly in Area 1."
+          }
+        ],
+        "physical_actions": [
+          "Replace or reseat the cable on the R1-R2 link (R1 GigabitEthernet1 to R2 GigabitEthernet1) to eliminate CRC errors, then clear counters with clear counters."
+        ],
+        "runbooks_used": [
+          "00-network-standards#1",
+          "30-ospf-area-mismatch#1",
+          "90-physical-layer-errors#1"
+        ],
+        "confidence": "high"
+      }
+    }
+  ]
+}

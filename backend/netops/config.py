@@ -27,8 +27,9 @@ def load_dotenv() -> None:
 load_dotenv()
 
 DEFAULT_MODELS = {
-    # The current stable Flash model; free of charge on the Gemini API free tier.
-    "gemini": "gemini-3.8-flash",
+    # Stable Flash-Lite: free of charge on the Gemini API free tier, and the model
+    # the published eval results come from. gemini-3.8-flash is the larger option.
+    "gemini": "gemini-3.5-flash-lite",
     "anthropic": "claude-opus-5-5",
 }
 

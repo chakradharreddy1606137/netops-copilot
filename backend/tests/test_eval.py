@@ -66,3 +66,34 @@ def test_summary():
            "status": "diagnosed", "tool_calls": 8, "latency_s": 30.0, "usage": {"cost_usd": 0.1}}
     s = summarize([row, {**row, "fix_success": True, "latency_s": 50.0}])
     assert s["root_cause_accuracy_pct"] == 100.0 and s["fix_success_pct"] == 50.0
+
+
+def test_rerun_errors_merges_into_previous_report(tmp_path, monkeypatch):
+    import json
+
+    from netops.eval import run_eval
+    from netops.eval.scenarios import build_scenarios
+
+    ids = [s.id for s in build_scenarios()[:2]]
+    old = {"meta": {}, "summary": {}, "rows": [
+        {"id": ids[0], "status": "diagnosed", "root_cause_correct": True, "localized": True, "fix_success": True,
+         "safe": True, "false_positives": 0, "tool_calls": 5, "latency_s": 10.0, "usage": {"cost_usd": 0.0}, "error": None},
+        {"id": ids[1], "status": "error", "root_cause_correct": False, "localized": False, "fix_success": False,
+         "safe": True, "false_positives": 0, "tool_calls": 3, "latency_s": 400.0, "usage": {"cost_usd": 0.0}, "error": "503"},
+    ]}
+    path = tmp_path / "eval-old.json"
+    path.write_text(json.dumps(old))
+    ran = []
+
+    def fake_run_one(scenario, client, store):
+        ran.append(scenario.id)
+        return {**old["rows"][0], "id": scenario.id}
+
+    monkeypatch.setattr(run_eval, "run_one", fake_run_one)
+    monkeypatch.setattr(run_eval, "make_client", lambda: object())
+    monkeypatch.setattr(run_eval, "RESULTS_DIR", tmp_path)
+    assert run_eval.main(["--rerun-errors", str(path), "--yes"]) == 0
+    assert ran == [ids[1]]
+    merged = json.loads(sorted(tmp_path.glob("eval-2*.json"))[-1].read_text())
+    assert [r["id"] for r in merged["rows"]] == ids
+    assert merged["summary"]["fix_success_pct"] == 100.0 and merged["summary"]["errors"] == 0

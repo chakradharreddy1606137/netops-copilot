@@ -135,9 +135,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--only", default="", help="Comma-separated scenario id prefixes")
     p.add_argument("--concurrency", type=int, default=0, help="Parallel scenarios (default: 1 on Gemini, 3 on Claude)")
     p.add_argument("--yes", action="store_true", help="Skip the cost confirmation")
+    p.add_argument("--rerun-errors", metavar="EVAL_JSON",
+                   help="Re-run only the scenarios that ended in an API error or were skipped in this earlier "
+                        "eval-*.json, and write a merged report (for runs hit by an outage or the daily quota)")
     args = p.parse_args(argv)
 
     scenarios = build_scenarios()
+    previous: list[dict] = []
+    if args.rerun_errors:
+        previous = json.loads(Path(args.rerun_errors).read_text())["rows"]
+        redo = {r["id"] for r in previous if r["status"] in ("error", "skipped")}
+        scenarios = [s for s in scenarios if s.id in redo]
+        print(f"Re-running {len(scenarios)} scenario(s) that hit errors: {', '.join(sorted(redo)) or 'none'}")
     if args.only:
         prefixes = tuple(args.only.split(","))
         scenarios = [s for s in scenarios if s.id.startswith(prefixes)]
@@ -173,6 +182,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"         error: {row['error']}")
             rows.append(row)
 
+    if previous:
+        fresh = {r["id"]: r for r in rows}
+        rows = [fresh.get(r["id"], r) for r in previous]
     summary = summarize(rows)
     meta = {"date": datetime.now().strftime("%Y-%m-%d %H:%M"), "model": MODEL, "provider": PROVIDER, "effort": EFFORT,
             "wall_time_s": round(time.monotonic() - started, 1)}
