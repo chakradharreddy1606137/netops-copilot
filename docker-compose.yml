@@ -1,0 +1,13 @@
+services:
+  netops-copilot:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - NETOPS_MODEL=${NETOPS_MODEL:-claude-opus-5-5}
+      - NETOPS_EFFORT=${NETOPS_EFFORT:-medium}
+    volumes:
+      - audit:/data
+volumes:
+  audit:

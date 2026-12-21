@@ -1,0 +1,8 @@
+[project]
+name = "netops-copilot"
+version = "1.0.0"
+description = "AI root-cause analysis for OSPF networks, with human-approved fixes"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

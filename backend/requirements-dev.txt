@@ -1,0 +1,3 @@
+-r requirements.txt
+pytest>=8
+netmiko>=4.4  # only needed for the real-device driver
