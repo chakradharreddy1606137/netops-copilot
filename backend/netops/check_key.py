@@ -39,7 +39,8 @@ def check(provider: str) -> bool:
         if provider == "gemini":
             from .agent.gemini import make_gemini_client
 
-            n = make_gemini_client().models.count_tokens(model=model, contents="hi").total_tokens
+            client = make_gemini_client()  # keep a reference: a temporary client is closed mid-request
+            n = client.models.count_tokens(model=model, contents="hi").total_tokens
         else:
             import anthropic
 

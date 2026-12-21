@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import threading
 import time
 from typing import Any
@@ -57,8 +58,12 @@ class Pacer:
 PACER = Pacer(config.GEMINI_RPM)
 
 
+REQUEST_TIMEOUT_MS = 120_000  # a busy model can otherwise hang a request for minutes
+
+
 def make_gemini_client() -> Any:
     from google import genai
+    from google.genai import types
 
     key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
     if not key:
@@ -66,7 +71,7 @@ def make_gemini_client() -> Any:
             "GEMINI_API_KEY is not set. Get a free key at https://aistudio.google.com/apikey and run "
             "scripts/save_key.ps1 (or add GEMINI_API_KEY=... to the project's .env)."
         )
-    return genai.Client(api_key=key)
+    return genai.Client(api_key=key, http_options=types.HttpOptions(timeout=REQUEST_TIMEOUT_MS))
 
 
 def _schema(node: Any) -> Any:
@@ -118,9 +123,18 @@ def generate(client: Any, model: str, contents: list, cfg: Any) -> Any:
                 ) from exc
             if code in (429, 500, 503) and attempt < MAX_RATE_LIMIT_RETRIES:
                 delay = retry_delay(exc, attempt)
+                print(f"    [gemini {code}] {'rate limited' if code == 429 else 'server busy'}; "
+                      f"retry {attempt + 1}/{MAX_RATE_LIMIT_RETRIES} in {delay:.0f}s", file=sys.stderr, flush=True)
                 PACER.push_back(delay)
                 continue
             raise
+        except Exception as exc:  # network timeouts surface as the HTTP library's own exception types
+            if "timeout" not in type(exc).__name__.lower() or attempt >= MAX_RATE_LIMIT_RETRIES:
+                raise
+            delay = 5.0 * 2**attempt
+            print(f"    [gemini timeout] no answer in {REQUEST_TIMEOUT_MS // 1000}s; "
+                  f"retry {attempt + 1}/{MAX_RATE_LIMIT_RETRIES} in {delay:.0f}s", file=sys.stderr, flush=True)
+            PACER.push_back(delay)
     raise AssertionError("unreachable")
 
 

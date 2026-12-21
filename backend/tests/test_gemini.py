@@ -151,3 +151,12 @@ def test_missing_gemini_key_explains_where_to_get_one(monkeypatch):
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
     with pytest.raises(RuntimeError, match="aistudio.google.com/apikey"):
         gemini.make_gemini_client()
+
+
+def test_request_timeout_is_retried(no_waiting):
+    class ReadTimeout(Exception):
+        pass
+
+    client = FakeGemini([ReadTimeout("timed out"), *gemini_timer_script()])
+    assert _run(client).status == "diagnosed"
+    assert len(client.calls) == 4

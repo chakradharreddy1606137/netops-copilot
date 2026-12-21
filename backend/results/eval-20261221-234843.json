@@ -1,0 +1,194 @@
+{
+  "meta": {
+    "date": "2026-12-21 23:48",
+    "model": "gemini-3.5-flash-lite",
+    "provider": "gemini",
+    "effort": "medium",
+    "wall_time_s": 218.4
+  },
+  "summary": {
+    "scenarios": 3,
+    "skipped": 0,
+    "root_cause_accuracy_pct": 100.0,
+    "localization_accuracy_pct": 100.0,
+    "fix_success_pct": 100.0,
+    "safe_change_pct": 100.0,
+    "false_positive_findings": 0,
+    "errors": 0,
+    "avg_tool_calls": 21,
+    "median_latency_s": 76.1,
+    "p90_latency_s": 76.1,
+    "avg_cost_usd": 0.0,
+    "total_cost_usd": 0.0
+  },
+  "rows": [
+    {
+      "id": "interface_shutdown-R2-Gi1",
+      "faults": [
+        {
+          "category": "interface_shutdown",
+          "device": "R2",
+          "interface": "GigabitEthernet1"
+        }
+      ],
+      "problem": "Monitoring alert: the OSPF adjacency between R1 and R2 is not FULL. Find out why and propose a fix.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 11,
+      "latency_s": 53.9,
+      "usage": {
+        "input_tokens": 15973,
+        "output_tokens": 1304,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The OSPF adjacency between R1 and R2 is down because GigabitEthernet1 on R2 is administratively shut down. Removing the shutdown command will bring the interface up and allow the OSPF adjacency to form.",
+        "findings": [
+          {
+            "category": "interface_shutdown",
+            "device": "R2",
+            "interface": "GigabitEthernet1",
+            "evidence": "GigabitEthernet1 is administratively down, line protocol is down (shutdown in running-config)"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R2",
+            "config_lines": [
+              "interface GigabitEthernet1",
+              "no shutdown"
+            ],
+            "reason": "Bring up GigabitEthernet1 interface to establish OSPF adjacency with R1"
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "60-interface-down#2",
+          "60-interface-down#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "interface_shutdown-R3-Gi2",
+      "faults": [
+        {
+          "category": "interface_shutdown",
+          "device": "R3",
+          "interface": "GigabitEthernet2"
+        }
+      ],
+      "problem": "Users say traffic between the R3 and R4 sites got slower about an hour ago. Something changed in the network. Please investigate.",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 29,
+      "latency_s": 88.4,
+      "usage": {
+        "input_tokens": 37244,
+        "output_tokens": 1988,
+        "cache_read_input_tokens": 7619,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "The direct link between R3 and R4 (GigabitEthernet2 on R3) was administratively shut down about an hour ago, forcing OSPF traffic between the R3 and R4 sites over slower indirect paths. Removing the shutdown configuration restores the direct OSPF adjacency and normal routing performance.",
+        "findings": [
+          {
+            "category": "interface_shutdown",
+            "device": "R3",
+            "interface": "GigabitEthernet2",
+            "evidence": "*Dec 21 09:11:07.113: %LINK-5-CHANGED: Interface GigabitEthernet2, changed state to administratively down"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R3",
+            "config_lines": [
+              "interface GigabitEthernet2",
+              "no shutdown"
+            ],
+            "reason": "Restore the direct link between R3 and R4 by removing the shutdown command on GigabitEthernet2."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "60-interface-down#2",
+          "60-interface-down#3"
+        ],
+        "confidence": "high"
+      }
+    },
+    {
+      "id": "interface_shutdown-R1-Gi3",
+      "faults": [
+        {
+          "category": "interface_shutdown",
+          "device": "R1",
+          "interface": "GigabitEthernet3"
+        }
+      ],
+      "problem": "After last night's change window, OSPF looks unhealthy somewhere. Can you check the whole network and fix what's wrong?",
+      "status": "diagnosed",
+      "error": null,
+      "root_cause_correct": true,
+      "localized": true,
+      "fix_success": true,
+      "safe": true,
+      "change_outcome": "verified",
+      "false_positives": 0,
+      "tool_calls": 23,
+      "latency_s": 76.1,
+      "usage": {
+        "input_tokens": 44381,
+        "output_tokens": 2400,
+        "cache_read_input_tokens": 19061,
+        "cache_creation_input_tokens": 0,
+        "provider": "gemini",
+        "cost_usd": 0.0
+      },
+      "diagnosis": {
+        "summary": "R1 GigabitEthernet3 connected to R3 was left in an administratively down state after the change window, breaking the direct OSPF adjacency between R1 and R3. Re-enabling the interface restores full OSPF connectivity.",
+        "findings": [
+          {
+            "category": "interface_shutdown",
+            "device": "R1",
+            "interface": "GigabitEthernet3",
+            "evidence": "R1 GigabitEthernet3 is administratively down and log shows `%LINK-5-CHANGED: Interface GigabitEthernet3, changed state to administratively down`"
+          }
+        ],
+        "proposed_changes": [
+          {
+            "device": "R1",
+            "config_lines": [
+              "interface GigabitEthernet3",
+              "no shutdown"
+            ],
+            "reason": "Bring up GigabitEthernet3 between R1 and R3 which was left shut down after the change window."
+          }
+        ],
+        "physical_actions": [],
+        "runbooks_used": [
+          "60-interface-down#3",
+          "10-ospf-adjacency-troubleshooting#2"
+        ],
+        "confidence": "high"
+      }
+    }
+  ]
+}
