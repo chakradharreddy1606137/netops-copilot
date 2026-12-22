@@ -4,7 +4,7 @@
 
 An on-call engineer types what they see ("the R1 to R2 adjacency is down"). The agent investigates the network the way a senior engineer would: it runs read-only `show` commands across the routers, reads the logs, checks the team's runbooks and network standards, and works out which side of a mismatch is wrong. It then proposes the exact IOS configuration to fix it. Nothing touches the network until a person clicks **Approve**. The change is dry-run first, verified afterwards, and rolled back automatically if it would break a working link.
 
-Runs on **Google Gemini's free tier by default ($0)**, or on Claude if you add an Anthropic key. Built with FastAPI, React and a Cisco IOS network simulator. It can also run against real routers over SSH with Netmiko.
+Runs on **Google Gemini's free tier by default ($0)**, or on Claude if you add an Anthropic key. Built with FastAPI, React and a Cisco IOS network simulator. It runs on the simulator only for now; an SSH driver for real routers is written but not connected to the app yet.
 
 ---
 
@@ -33,7 +33,7 @@ flowchart LR
     AGENT -->|run_show_command| DRV{Driver}
     AGENT -->|search_runbooks| RAG[BM25 retriever<br/>runbooks + standards]
     DRV --> SIM[IOS simulator<br/>+ fault injection]
-    DRV -.-> REAL[Real routers<br/>Netmiko / SSH]
+    DRV -.-> REAL[Real routers - planned<br/>Netmiko / SSH]
     API -->|approved change| SAFE[Change pipeline<br/>dry-run, verify, rollback]
     SAFE --> DRV
     API --> AUDIT[(Audit log)]
@@ -149,9 +149,11 @@ cd backend && pytest -q
 
 59 tests cover the simulator (every fault breaks exactly one link, every runbook fix restores it), the change pipeline (dry-run rejection, rollback on regression, wrong-side fixes not counted as verified), the agent loop on both providers (driven by scripted fake clients built from each SDK's own types, so no API key or cost), Gemini rate-limit retries and daily-quota handling, the API flow including approve and reject, and the eval grader. CI runs them on every push, then builds the frontend and the Docker image.
 
-## Real devices
+## Real devices (not connected yet)
 
-`NetmikoDriver` in `backend/netops/lab/drivers.py` implements the same three methods as the simulator (`list_devices`, `show`, `apply`) over SSH to Cisco IOS. Credentials come from the inventory you pass in, never from the agent. Test against a lab such as Cisco CML, GNS3 or EVE-NG before pointing it at anything real.
+`NetmikoDriver` in `backend/netops/lab/drivers.py` implements the same three methods as the simulator (`list_devices`, `show`, `apply`) over SSH to Cisco IOS. Credentials come from the inventory you pass in, never from the agent.
+
+It is a starting point, not a working feature: the API and the eval only use the simulator, the driver has not been tested on a real device, and the approval pipeline (dry run, verification, rollback) works on the simulator's network model. Real-device support needs that pipeline rebuilt for live routers. Once it is, test against a lab such as Cisco CML, GNS3 or EVE-NG before pointing it at anything real.
 
 ## Project layout
 
@@ -171,4 +173,4 @@ frontend/           React + TypeScript (Vite)
 
 - The simulator models OSPF adjacency on point-to-point links. It does not model LSAs, DR/BDR election or other protocols such as BGP.
 - Incidents live in memory, so restarting the API clears them (the audit log persists).
-- Next: stream the agent's steps over server-sent events instead of polling, add BGP scenarios, and connect to a Cisco CML lab for a real-device eval.
+- Next: stream the agent's steps over server-sent events instead of polling, add BGP scenarios, and connect the SSH driver and change pipeline to a Cisco CML lab for a real-device eval.
