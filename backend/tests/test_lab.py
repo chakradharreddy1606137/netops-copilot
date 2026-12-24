@@ -79,6 +79,32 @@ def test_unsupported_config_is_rejected_before_anything_applies():
         apply_config(lab.clone(), "R1", ["write erase"])
 
 
+@pytest.mark.parametrize("address", [
+    "10.0.12.0 255.255.255.252",  # network address
+    "10.0.12.3 255.255.255.252",  # broadcast address
+    "10.0.12.2 0.0.0.3",  # wildcard mask instead of a subnet mask
+    "10.0.12.2 30",  # prefix length instead of a subnet mask
+])
+def test_unusable_ip_address_is_rejected(address):
+    lab = build_default_lab()
+    inject(lab, Fault("ip_subnet_mismatch", "R2", "GigabitEthernet1"))
+    after, report = apply_change(lab, [{"device": "R2", "config_lines": ["interface GigabitEthernet1", f"ip address {address}"]}])
+    assert report["outcome"] == "rejected", report
+    assert after is lab
+
+
+def test_duplicate_ip_is_not_verified():
+    # Right subnet, but the address R1 already uses on the same link.
+    lab = build_default_lab()
+    inject(lab, Fault("ip_subnet_mismatch", "R2", "GigabitEthernet1"))
+    after, report = apply_change(
+        lab, [{"device": "R2", "config_lines": ["interface GigabitEthernet1", "ip address 10.0.12.1 255.255.255.252"]}]
+    )
+    assert report["outcome"] == "applied_partial", report
+    assert not after.health()["healthy"]
+    assert "Duplicate address 10.0.12.1" in run_show(after, "R2", "show logging")
+
+
 def test_show_commands_are_read_only():
     lab = build_default_lab()
     with pytest.raises(CommandError):

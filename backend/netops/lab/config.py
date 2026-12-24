@@ -19,9 +19,13 @@ class ConfigError(ValueError):
 
 def _mask_to_prefix(mask: str) -> int:
     try:
-        return ipaddress.IPv4Network(f"0.0.0.0/{mask}").prefixlen
+        net = ipaddress.IPv4Network(f"0.0.0.0/{mask}")
     except ValueError as exc:
         raise ConfigError(f"Invalid subnet mask '{mask}'") from exc
+    # ipaddress also accepts wildcard masks (0.0.0.3) and prefix lengths (30); IOS does not.
+    if str(net.netmask) != mask:
+        raise ConfigError(f"Invalid subnet mask '{mask}'")
+    return net.prefixlen
 
 
 def apply_config(lab: Lab, device: str, lines: list[str]) -> list[str]:
@@ -70,7 +74,11 @@ def apply_config(lab: Lab, device: str, lines: list[str]) -> list[str]:
                     ipaddress.IPv4Address(m.group(1))
                 except ValueError as exc:
                     raise ConfigError(f"{where}: invalid IP '{m.group(1)}'") from exc
-                iface.ip, iface.prefix = m.group(1), _mask_to_prefix(m.group(2))
+                prefix = _mask_to_prefix(m.group(2))
+                net = ipaddress.ip_interface(f"{m.group(1)}/{prefix}").network
+                if prefix < 31 and m.group(1) in (str(net.network_address), str(net.broadcast_address)):
+                    raise ConfigError(f"{where}: '{m.group(1)}' is not a usable host address in {net}")
+                iface.ip, iface.prefix = m.group(1), prefix
             elif m := re.fullmatch(r"ip ospf hello-interval (\d+)", low):
                 iface.hello = int(m.group(1))
             elif low == "no ip ospf hello-interval":

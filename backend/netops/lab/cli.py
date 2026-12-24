@@ -281,7 +281,9 @@ def _logging(lab: Lab, device: str) -> str:
                     f"{ts} %OSPF-5-ADJCHG: Process 1, Nbr {peer_id} on {short(i)} from {frm} to DOWN, "
                     f"Neighbor Down: {detail}"
                 )
-            if r == "timer_mismatch":
+            if r == "duplicate_ip":
+                lines.append(f"{ts} %IP-4-DUPADDR: Duplicate address {peer_ip} on {i}, sourced by 0050.56aa.0001")
+            elif r == "timer_mismatch":
                 lines.append(f"{ts} %OSPF-4-ERRRCV: Received invalid packet: mismatched hello parameters from {peer_ip}, ID {peer_id}, {short(i)}")
             elif r == "area_mismatch":
                 lines.append(f"{ts} %OSPF-4-ERRRCV: Received invalid packet: mismatched area ID from {peer_ip}, {short(i)}")

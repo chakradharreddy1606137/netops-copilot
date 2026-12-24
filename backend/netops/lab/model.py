@@ -130,6 +130,8 @@ class Lab:
             return Adjacency(link, "DOWN", "physical_errors")
         if a.network != b.network:
             return Adjacency(link, "DOWN", "ip_subnet_mismatch")
+        if a.ip == b.ip:
+            return Adjacency(link, "DOWN", "duplicate_ip")
         if ai in self.devices[ad].passive or bi in self.devices[bd].passive:
             return Adjacency(link, "DOWN", "passive_interface")
         if self._acl_blocks_ospf(ad, ai) or self._acl_blocks_ospf(bd, bi):
